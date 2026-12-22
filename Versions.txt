@@ -1,0 +1,12 @@
+3.0 - Rebuilt around nests that form and name themselves.
+      Nesting: the number of nests is no longer chosen with a slider. Photos are grouped by
+      shared-neighbour community detection, so the count comes from the library. Near-identical
+      groups are merged, grab-bag groups stay loose, and new photos join existing nests on later launches.
+      Naming: every nest gets a name from what its photos show (184 candidate names), with
+      alternatives one tap away. Names the user types are kept.
+      Model: CLIP re-exported with the correct colour normalisation and projection, weights
+      compressed from 168 MB to 84 MB. Each photo is analysed once and cached, so scans resume.
+      App: nests live in the app and are saved to Photos one at a time, on request. Earlier
+      versions created "Nest N" albums on every run. New welcome, home, nest and photo screens.
+      Removed the background task, the nest-count slider and the date range.
+2.1 - Reworked the photo-processing loop to fetch images sequentially with an explicit semaphore, so each PHAsset actually delivers data before we move on. PHCachingImageManager now requests 224×224 images and, when an item lives in iCloud, automatically falls back to requestImageDataAndOrientation so we still get pixels
