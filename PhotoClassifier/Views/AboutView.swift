@@ -10,7 +10,7 @@ struct AboutView: View {
             List {
                 Section("Privacy") {
                     row("lock.shield", "On-device only",
-                        "Photos are analyzed on this iPhone. PhotoNester has no servers and sends nothing anywhere.")
+                        "Photos are analyzed on this \(Device.name). PhotoNester has no servers and sends nothing anywhere.")
                     row("hand.raised", "Your library is safe",
                         "PhotoNester never deletes, moves or edits photos. Saving a nest only adds an album.")
                 }

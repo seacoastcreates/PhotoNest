@@ -46,7 +46,7 @@ struct WelcomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     promise("sparkles", "Finds the groups on its own",
                             "No settings to tune. PhotoNester looks at what your photos have in common and decides how many nests there are.")
-                    promise("lock.shield", "Stays on your iPhone",
+                    promise("lock.shield", "Stays on your \(Device.name)",
                             "Every photo is analyzed on this device. Nothing is uploaded, ever.")
                     promise("hand.raised", "Changes nothing without asking",
                             "Nests live in the app. Your library is only touched when you choose to save a nest as an album.")
@@ -98,8 +98,8 @@ struct AccessNeededView: View {
                 .font(AppTheme.title)
                 .multilineTextAlignment(.center)
             Text(engine.authorization == .restricted
-                 ? "Photo access is restricted on this iPhone, so there is nothing to nest."
-                 : "Allow photo access in Settings to build your nests. Photos are analyzed on this iPhone and never uploaded.")
+                 ? "Photo access is restricted on this \(Device.name), so there is nothing to nest."
+                 : "Allow photo access in Settings to build your nests. Photos are analyzed on this \(Device.name) and never uploaded.")
                 .font(AppTheme.body)
                 .foregroundStyle(AppTheme.secondaryText)
                 .multilineTextAlignment(.center)

@@ -8,7 +8,7 @@ struct HomeView: View {
     @State private var showingAbout = false
     @State private var confirmingRebuild = false
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 16, alignment: .top)]
+    private let columns = Device.cardColumns
 
     var body: some View {
         NavigationStack {
@@ -224,7 +224,7 @@ struct NestCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ThumbnailView(assetID: nest.coverAssetID ?? nest.assetIDs.first, side: 240)
+            ThumbnailView(assetID: nest.coverAssetID ?? nest.assetIDs.first, side: Device.isPad ? 320 : 240)
                 .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(alignment: .topTrailing) {
@@ -254,7 +254,7 @@ struct NestCard: View {
 /// Photos that were scanned but did not join a nest.
 struct LoosePhotosView: View {
     @EnvironmentObject private var engine: NestEngine
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 160), spacing: 3)]
+    private let columns = Device.photoColumns
 
     var body: some View {
         ScrollView {
@@ -266,7 +266,7 @@ struct LoosePhotosView: View {
                 .padding(.bottom, 8)
             LazyVGrid(columns: columns, spacing: 3) {
                 ForEach(engine.snapshot.looseAssetIDs, id: \.self) { id in
-                    ThumbnailView(assetID: id, side: 140)
+                    ThumbnailView(assetID: id, side: Device.isPad ? 230 : 140)
                         .aspectRatio(1, contentMode: .fit)
                 }
             }

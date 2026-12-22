@@ -16,7 +16,7 @@ struct NestDetailView: View {
     @State private var isSaved = false
     @State private var saveError: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 160), spacing: 3)]
+    private let columns = Device.photoColumns
 
     var body: some View {
         Group {
@@ -44,7 +44,7 @@ struct NestDetailView: View {
                         Button {
                             viewerSelection = PhotoSelection(assetID: id)
                         } label: {
-                            ThumbnailView(assetID: id, side: 140)
+                            ThumbnailView(assetID: id, side: Device.isPad ? 230 : 140)
                                 .aspectRatio(1, contentMode: .fit)
                         }
                         .buttonStyle(.plain)

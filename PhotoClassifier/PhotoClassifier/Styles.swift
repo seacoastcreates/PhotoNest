@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// What kind of device this is, for wording and grid sizes.
+enum Device {
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    static let name = isPad ? "iPad" : "iPhone"
+    /// Nest cards on the home screen.
+    static let cardColumns = [GridItem(.adaptive(minimum: isPad ? 220 : 150, maximum: isPad ? 320 : 240), spacing: isPad ? 24 : 16, alignment: .top)]
+    /// Photo tiles inside a nest.
+    static let photoColumns = [GridItem(.adaptive(minimum: isPad ? 150 : 100, maximum: isPad ? 230 : 160), spacing: 3)]
+}
+
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
