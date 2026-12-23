@@ -26,6 +26,8 @@ struct LibraryListing {
     var assets: PHFetchResult<PHAsset>
     var ids: [String]
     var dates: [Date?]
+    /// False when a date range leaves part of the library out.
+    var isWholeLibrary = true
 }
 
 /// Does the heavy lifting off the main thread: reading the library, embedding photos
@@ -45,8 +47,22 @@ final class NestWorker: @unchecked Sendable {
         vocabulary = NestVocabulary.bundled()
     }
 
-    func listLibrary() -> LibraryListing {
+    private static func fetchOptions(for scope: PhotoScope) -> PHFetchOptions {
         let options = PHFetchOptions()
+        if let bounds = scope.bounds {
+            options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@",
+                                            bounds.from as NSDate, bounds.to as NSDate)
+        }
+        return options
+    }
+
+    /// How many photos the scope covers, without listing them.
+    static func photoCount(in scope: PhotoScope) -> Int {
+        PHAsset.fetchAssets(with: .image, options: fetchOptions(for: scope)).count
+    }
+
+    func listLibrary(scope: PhotoScope) -> LibraryListing {
+        let options = Self.fetchOptions(for: scope)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let assets = PHAsset.fetchAssets(with: .image, options: options)
         var ids = [String]()
@@ -57,7 +73,7 @@ final class NestWorker: @unchecked Sendable {
             ids.append(asset.localIdentifier)
             dates.append(asset.creationDate)
         }
-        return LibraryListing(assets: assets, ids: ids, dates: dates)
+        return LibraryListing(assets: assets, ids: ids, dates: dates, isWholeLibrary: !scope.usesDateRange)
     }
 
     /// How many of the listed photos still need analyzing.
@@ -128,7 +144,7 @@ final class NestWorker: @unchecked Sendable {
     /// True when the snapshot is out of step with the library: photos were scanned that
     /// are not placed anywhere yet, or placed photos have since been deleted.
     func needsNesting(_ snapshot: NestSnapshot, listing: LibraryListing) -> Bool {
-        if snapshot.nests.isEmpty { return store.count > 0 }
+        if snapshot.nests.isEmpty { return listing.ids.contains(where: store.contains) }
         let known = snapshot.knownAssetIDs
         var present = 0
         for id in listing.ids {
@@ -146,8 +162,12 @@ final class NestWorker: @unchecked Sendable {
         var snapshot = snapshot
         let existing = Set(listing.ids)
         snapshot.prune(keeping: existing)
-        store.prune(keeping: existing)
-        try? store.save()
+        // With a date range, photos outside it are still in the library: keep their analysis
+        // so widening the range later costs nothing.
+        if listing.isWholeLibrary {
+            store.prune(keeping: existing)
+            try? store.save()
+        }
 
         let dimension = store.dimension
         let dismissed = Set(snapshot.dismissedAssetIDs)

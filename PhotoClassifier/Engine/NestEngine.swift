@@ -26,10 +26,15 @@ final class NestEngine: ObservableObject {
     @Published private(set) var scannedCount = 0
     /// Seconds left in the current scan, once there is enough data to estimate.
     @Published private(set) var secondsRemaining: Double?
+    /// The last look at the library found no photos at all (usually limited access with nothing selected).
+    @Published private(set) var sawEmptyLibrary = false
+    /// Which photos are nested: all of them, or a date range.
+    @Published private(set) var scope: PhotoScope
     @Published var errorMessage: String?
 
     private let worker: NestWorker
     private let snapshotStore: NestSnapshotStore
+    private let scopeStore: PhotoScopeStore
     private var task: Task<Void, Never>?
     private var stop = StopSignal()
     private var skipNestingOnStop = false
@@ -45,6 +50,8 @@ final class NestEngine: ObservableObject {
         worker = NestWorker(directory: directory)
         snapshotStore = NestSnapshotStore(directory: directory)
         snapshot = snapshotStore.load()
+        scopeStore = PhotoScopeStore(directory: directory)
+        scope = scopeStore.load()
         scannedCount = worker.store.count
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     }
@@ -78,7 +85,8 @@ final class NestEngine: ObservableObject {
 
     func requestAccess() async {
         authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        if hasAccess { start() }
+        // Don't start scanning yet: the next screen lets the user pick all photos or a date range.
+        if hasAccess { libraryCount = photoCount(in: scope) }
     }
 
     func refreshAuthorization() {
@@ -102,12 +110,13 @@ final class NestEngine: ObservableObject {
 
         let worker = worker
         let stop = stop
+        let scope = scope
         // The engine lives as long as the app, so the task may hold it strongly.
         let engine = self
         task = Task.detached(priority: .userInitiated) {
             let failure: String?
             do {
-                let listing = worker.listLibrary()
+                let listing = worker.listLibrary(scope: scope)
                 try worker.scan(listing, stop: stop) { done, total in
                     Task { @MainActor in engine.reportProgress(done: done, total: total) }
                 }
@@ -126,6 +135,7 @@ final class NestEngine: ObservableObject {
                 let pending = worker.pendingCount(in: listing)
                 await MainActor.run {
                     engine.libraryCount = listing.ids.count
+                    engine.sawEmptyLibrary = listing.ids.isEmpty
                     engine.scannedCount = listing.ids.count - pending
                 }
                 failure = nil
@@ -134,6 +144,20 @@ final class NestEngine: ObservableObject {
             }
             await engine.finish(failure: failure)
         }
+    }
+
+    func photoCount(in scope: PhotoScope) -> Int {
+        hasAccess ? NestWorker.photoCount(in: scope) : 0
+    }
+
+    /// Changes which photos are nested. Existing nests are regrouped for the new set.
+    func setScope(_ new: PhotoScope) {
+        guard new != scope, !isBusy else { return }
+        scope = new
+        scopeStore.save(new)
+        sawEmptyLibrary = false
+        libraryCount = photoCount(in: new)
+        if !snapshot.nests.isEmpty { start(rebuild: true) }
     }
 
     /// Stops scanning and keeps what has been analyzed, without nesting.
@@ -203,7 +227,9 @@ final class NestEngine: ObservableObject {
             // Resume an interrupted scan, or quietly pick up photos taken since last time.
             start()
         } else {
-            libraryCount = PHAsset.fetchAssets(with: .image, options: nil).count
+            libraryCount = NestWorker.photoCount(in: scope)
+            // Photos may have been selected, or full access granted, while the app was away.
+            if libraryCount > 0 { sawEmptyLibrary = false }
         }
     }
 

@@ -7,6 +7,7 @@ struct HomeView: View {
     @EnvironmentObject private var engine: NestEngine
     @State private var showingAbout = false
     @State private var confirmingRebuild = false
+    @State private var showingScope = false
 
     private let columns = Device.cardColumns
 
@@ -73,6 +74,8 @@ struct HomeView: View {
                             .disabled(engine.isBusy)
                         Button("Rebuild All Nests…", systemImage: "arrow.triangle.2.circlepath") { confirmingRebuild = true }
                             .disabled(engine.isBusy || engine.snapshot.nests.isEmpty)
+                        Button("Photos to Include…", systemImage: "calendar") { showingScope = true }
+                            .disabled(engine.isBusy)
                         Divider()
                         Button("About & Privacy", systemImage: "info.circle") { showingAbout = true }
                     } label: {
@@ -85,6 +88,7 @@ struct HomeView: View {
                 engine.start()
             }
             .sheet(isPresented: $showingAbout) { AboutView() }
+            .sheet(isPresented: $showingScope) { ScopeSheet() }
             .confirmationDialog("Rebuild all nests?", isPresented: $confirmingRebuild, titleVisibility: .visible) {
                 Button("Rebuild") { engine.rebuild() }
                 Button("Cancel", role: .cancel) { }
@@ -101,7 +105,8 @@ struct HomeView: View {
 
     private var summary: String {
         let nests = engine.visibleNests.count
-        return "\(nests) \(nests == 1 ? "nest" : "nests") · \(NestFormat.photos(engine.nestedPhotoCount))"
+        let base = "\(nests) \(nests == 1 ? "nest" : "nests") · \(NestFormat.photos(engine.nestedPhotoCount))"
+        return engine.scope.usesDateRange ? "\(base) · \(engine.scope.summary)" : base
     }
 
     private var errorBinding: Binding<Bool> {
@@ -157,7 +162,29 @@ private struct StatusCard: View {
         case .checking, .idle:
             if engine.snapshot.nests.isEmpty && engine.phase == .idle {
                 VStack(alignment: .leading, spacing: 14) {
-                    if engine.hasUnfinishedScan {
+                    if engine.sawEmptyLibrary {
+                        Text("No photos to look at")
+                            .font(AppTheme.title)
+                        Text(engine.authorization == .limited
+                             ? "PhotoNester is only allowed to see photos you select, and none are selected. Allow full access to nest your whole library."
+                             : engine.scope.usesDateRange
+                                ? "There are no photos between those dates. Pick different dates or include all photos."
+                                : "Your photo library is empty. Take or import some photos and check again.")
+                            .font(AppTheme.body)
+                            .foregroundStyle(AppTheme.secondaryText)
+                        if engine.authorization == .limited {
+                            Button("Allow Full Access in Settings") { PhotoAccess.openSettings() }
+                                .buttonStyle(PrimaryButtonStyle())
+                            Button("Select Photos") { PhotoAccess.selectPhotos() }
+                                .buttonStyle(SecondaryButtonStyle())
+                        } else {
+                            if engine.scope.usesDateRange {
+                                ScopeControls(scope: Binding(get: { engine.scope }, set: { engine.setScope($0) }))
+                            }
+                            Button("Check Again") { engine.start() }
+                                .buttonStyle(PrimaryButtonStyle())
+                        }
+                    } else if engine.hasUnfinishedScan {
                         Text("Scan paused")
                             .font(AppTheme.title)
                         Text("\(engine.scannedCount.formatted()) of \(engine.libraryCount.formatted()) photos looked at so far.")
@@ -186,6 +213,10 @@ private struct StatusCard: View {
                         Text("PhotoNester looks through your library, groups photos that belong together and names each group. It decides how many nests there are. Nothing in your library changes.")
                             .font(AppTheme.body)
                             .foregroundStyle(AppTheme.secondaryText)
+                        ScopeControls(scope: Binding(get: { engine.scope }, set: { engine.setScope($0) }))
+                        Text("\(NestFormat.photos(engine.photoCount(in: engine.scope))) to look through")
+                            .font(AppTheme.caption)
+                            .foregroundStyle(AppTheme.secondaryText)
                         Button("Build My Nests") { engine.start() }
                             .buttonStyle(PrimaryButtonStyle())
                     }
@@ -193,6 +224,19 @@ private struct StatusCard: View {
                 .glassCardStyle()
             }
         }
+    }
+}
+
+/// The two ways out of limited photo access.
+enum PhotoAccess {
+    @MainActor static func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+    }
+
+    @MainActor static func selectPhotos() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let root = scene.keyWindow?.rootViewController else { return }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
     }
 }
 
@@ -206,10 +250,9 @@ private struct LimitedAccessNote: View {
                 Text("PhotoNester can only see the photos you selected.")
                     .font(AppTheme.caption)
                     .foregroundStyle(AppTheme.secondaryText)
-                Button("Select More Photos") {
-                    guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-                          let root = scene.keyWindow?.rootViewController else { return }
-                    PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
+                HStack(spacing: 20) {
+                    Button("Allow Full Access") { PhotoAccess.openSettings() }
+                    Button("Select More Photos") { PhotoAccess.selectPhotos() }
                 }
                 .font(AppTheme.caption.weight(.semibold))
             }

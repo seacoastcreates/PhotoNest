@@ -42,6 +42,20 @@ final class NestEngineLogicTests: XCTestCase {
 
     // MARK: Clustering
 
+    func testDateRangeCoversWholeDaysInEitherOrder() throws {
+        let calendar = Calendar.current
+        let first = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 15)))
+        let last = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 12, hour: 9)))
+
+        XCTAssertNil(PhotoScope(usesDateRange: false, start: first, end: last).bounds)
+        for scope in [PhotoScope(usesDateRange: true, start: first, end: last),
+                      PhotoScope(usesDateRange: true, start: last, end: first)] {
+            let bounds = try XCTUnwrap(scope.bounds)
+            XCTAssertEqual(bounds.from, calendar.startOfDay(for: first))
+            XCTAssertEqual(bounds.to, calendar.date(from: DateComponents(year: 2026, month: 3, day: 13)))
+        }
+    }
+
     func testFindsTheNumberOfGroupsOnItsOwn() {
         let photos = photoSet([(0, 60), (1, 30), (2, 8)], prefix: "a")
         let labels = NestClusterer.cluster(vectors: photos.vectors, count: photos.count, dimension: dimension)

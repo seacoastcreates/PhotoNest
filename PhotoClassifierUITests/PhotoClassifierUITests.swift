@@ -70,7 +70,14 @@ final class PhotoClassifierUITests: XCTestCase {
             if allow.waitForExistence(timeout: 10) { allow.tap() }
         }
         let build = app.buttons["Build My Nests"]
-        if build.waitForExistence(timeout: 5) { build.tap() }
+        if build.waitForExistence(timeout: 5) {
+            attach("build-all")
+            app.buttons["Date Range"].tap()
+            XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "choosing a date range shows the dates")
+            attach("build-range")
+            app.buttons["All Photos"].tap()
+            build.tap()
+        }
 
         let summary = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' nests · '")).firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 900), "nests should appear after scanning")
