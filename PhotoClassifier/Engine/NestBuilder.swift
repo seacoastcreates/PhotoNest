@@ -28,13 +28,73 @@ enum NestBuilder {
 
     // MARK: - Building from scratch
 
+    /// Two nests that would get the same name and look alike read as one subject to a person
+    /// ("Kids" indoors and "Kids" outdoors), so they are joined.
+    static func mergeSameNamed(_ labels: [Int], photos: PhotoSet, vocabulary: NestVocabulary,
+                               threshold: Float) -> [Int] {
+        var labels = labels
+        let dimension = photos.dimension
+        for _ in 0..<3 {
+            let nestCount = (labels.max() ?? -1) + 1
+            guard nestCount > 1 else { break }
+            let namings = NestNamer.nameNests(vectors: photos.vectors, count: photos.count, dimension: dimension,
+                                              labels: labels, nestCount: nestCount, vocabulary: vocabulary)
+            var centroids = [[Float]](repeating: [Float](repeating: 0, count: dimension), count: nestCount)
+            photos.vectors.withUnsafeBufferPointer { v in
+                for (row, label) in labels.enumerated() where label >= 0 {
+                    vDSP_vadd(centroids[label], 1, v.baseAddress! + row * dimension, 1,
+                              &centroids[label], 1, vDSP_Length(dimension))
+                }
+            }
+            for index in 0..<nestCount {
+                var squared: Float = 0
+                vDSP_svesq(centroids[index], 1, &squared, vDSP_Length(dimension))
+                var scale = squared > 0 ? 1 / squared.squareRoot() : 0
+                vDSP_vsmul(centroids[index], 1, &scale, &centroids[index], 1, vDSP_Length(dimension))
+            }
+
+            var target = Array(0..<nestCount)
+            func root(_ index: Int) -> Int {
+                var index = index
+                while target[index] != index { index = target[index] }
+                return index
+            }
+            var merged = false
+            for a in 0..<nestCount {
+                guard let nameA = namings[a].suggestions.first else { continue }
+                for b in (a + 1)..<nestCount where namings[b].suggestions.first == nameA {
+                    var similarity: Float = 0
+                    vDSP_dotpr(centroids[a], 1, centroids[b], 1, &similarity, vDSP_Length(dimension))
+                    if similarity >= threshold, root(a) != root(b) {
+                        target[root(b)] = root(a)
+                        merged = true
+                    }
+                }
+            }
+            guard merged else { break }
+            var dense = [Int: Int]()
+            labels = labels.map { label in
+                guard label >= 0 else { return label }
+                let r = root(label)
+                if let existing = dense[r] { return existing }
+                dense[r] = dense.count
+                return dense[r]!
+            }
+        }
+        return labels
+    }
+
     static func build(photos: PhotoSet, vocabulary: NestVocabulary?,
                       reservedTitles: Set<String> = [],
                       options: NestClusterer.Options = NestClusterer.Options(),
                       isCancelled: () -> Bool = { false }) -> Result {
-        let labels = NestClusterer.cluster(vectors: photos.vectors, count: photos.count,
+        var labels = NestClusterer.cluster(vectors: photos.vectors, count: photos.count,
                                            dimension: photos.dimension, options: options,
                                            isCancelled: isCancelled)
+        if let vocabulary, vocabulary.dimension == photos.dimension {
+            labels = mergeSameNamed(labels, photos: photos, vocabulary: vocabulary,
+                                    threshold: options.sameNameMergeSimilarity)
+        }
         let nestCount = (labels.max() ?? -1) + 1
         var members = [[Int]](repeating: [], count: nestCount)
         var loose = [String]()

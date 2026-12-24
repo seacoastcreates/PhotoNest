@@ -29,7 +29,8 @@ VOCABULARY = [
     _e("Birthdays", "a birthday party", "a birthday cake with candles"),
     _e("Parties", "a house party", "people celebrating at a party"),
     _e("Graduations", "a graduation ceremony", "a graduate in a cap and gown"),
-    _e("Holidays", "a decorated christmas tree", "christmas decorations"),
+    _e("Christmas", "a decorated christmas tree", "opening presents on christmas morning"),
+    _e("Holidays", "holiday decorations", "a festive holiday celebration"),
     _e("Halloween", "a halloween costume", "carved pumpkins"),
     _e("Fireworks", "fireworks in the night sky"),
     _e("Concerts", "a concert with stage lights", "a band performing on stage"),
@@ -54,6 +55,7 @@ VOCABULARY = [
 
     # Food and drink
     _e("Food", "a plate of food", "a meal on a table"),
+    _e("Family Meals", "a family eating dinner at the table", "children eating at the kitchen table"),
     _e("Home Cooking", "food cooking in a pan on the stove", "homemade food in a kitchen"),
     _e("Restaurants", "a dinner table at a restaurant", "the inside of a restaurant"),
     _e("Pizza", "a pizza"),
@@ -124,7 +126,7 @@ VOCABULARY = [
     _e("Campus & Schools", "a university campus", "a classroom"),
 
     # Home and everyday life
-    _e("Home Interiors", "a living room", "the interior of a house"),
+    _e("At Home", "a living room", "people relaxing at home on the couch", "the interior of a house"),
     _e("Kitchens", "a kitchen"),
     _e("Bedrooms", "a bedroom"),
     _e("Bathrooms", "a bathroom"),
@@ -133,7 +135,6 @@ VOCABULARY = [
     _e("Home Projects", "a home renovation project", "tools and construction materials"),
     _e("Furniture", "a piece of furniture", "a chair or a table"),
     _e("Office & Desk", "a desk with a computer", "an office"),
-    _e("Real Estate", "an empty room in a house for sale", "an apartment listing photo"),
     _e("Woodworking", "a woodworking project", "wood in a workshop"),
     _e("Crafts & DIY", "a handmade craft project", "craft supplies"),
     _e("Art & Drawings", "a drawing", "a painting on an easel"),
@@ -213,7 +214,7 @@ VOCABULARY = [
     _e("Hair & Makeup", "a hairstyle", "makeup"),
     _e("Nails", "a manicure"),
     _e("Tattoos", "a tattoo"),
-    _e("Shopping Finds", "a product on a store shelf", "an item for sale"),
+    _e("Shopping Finds", "a product on a store shelf", "an item for sale", "a screenshot of clothing in an online store"),
     _e("Collectibles", "a collection of trading cards", "collectible figures"),
     _e("Gifts", "a wrapped present"),
     _e("Close-ups & Textures", "a close-up of a texture", "an abstract pattern"),

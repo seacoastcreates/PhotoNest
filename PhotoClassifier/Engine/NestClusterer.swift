@@ -18,13 +18,19 @@ enum NestClusterer {
         /// Louvain resolution. 1.0 is standard modularity; higher splits more finely.
         var resolution = 1.0
         /// Groups smaller than this are left loose instead of becoming a nest.
-        var minimumNestSize = 4
+        var minimumNestSize = 6
         /// Groups whose average photos are at least this similar (cosine of centroids)
         /// are the same subject split in two, and are merged back together.
         var mergeSimilarity: Float = 0.90
         /// A nest's photos must on average be at least this similar to its centroid.
         /// Lower than that and the group is a grab bag of leftovers, so it stays loose.
         var minimumCohesion: Float = 0.78
+        /// Nests that get the same name and are at least this similar become one nest.
+        var sameNameMergeSimilarity: Float = 0.75
+        /// How many times a grab bag is re-clustered to pull real subjects out of it.
+        var splitDepth = 3
+        /// Each re-clustering is this much finer than the last.
+        var splitResolutionStep = 2.0
     }
 
     static let loose = -1
@@ -49,6 +55,11 @@ enum NestClusterer {
 
         let graph = sharedNeighborGraph(neighbors: neighbors, count: count, k: k)
         var communities = louvain(graph: graph, resolution: options.resolution, isCancelled: isCancelled)
+        communities = mergeSimilar(communities, vectors: vectors, dimension: dimension,
+                                   threshold: options.mergeSimilarity)
+        communities = splitIncoherent(communities, vectors: vectors, dimension: dimension,
+                                      options: options, isCancelled: isCancelled)
+        // Pieces split out of different grab bags can be the same subject.
         communities = mergeSimilar(communities, vectors: vectors, dimension: dimension,
                                    threshold: options.mergeSimilarity)
         communities = dissolveIncoherent(communities, vectors: vectors, dimension: dimension,
@@ -347,6 +358,79 @@ enum NestClusterer {
     }
 
     /// Marks groups whose members do not resemble each other as loose (-1).
+    /// Mean similarity of a group's photos to its centroid (1 = identical photos).
+    static func cohesion(of rows: [Int], vectors: [Float], dimension: Int) -> Float {
+        guard !rows.isEmpty else { return 0 }
+        var centroid = [Float](repeating: 0, count: dimension)
+        vectors.withUnsafeBufferPointer { v in
+            for row in rows {
+                vDSP_vadd(centroid, 1, v.baseAddress! + row * dimension, 1, &centroid, 1, vDSP_Length(dimension))
+            }
+        }
+        var squared: Float = 0
+        vDSP_svesq(centroid, 1, &squared, vDSP_Length(dimension))
+        return squared.squareRoot() / Float(rows.count)
+    }
+
+    /// A loose group is usually several real subjects lumped together. Cluster it again on
+    /// its own, more finely each time, and keep the pieces that hold together.
+    static func splitIncoherent(_ communities: [Int], vectors: [Float], dimension: Int,
+                                options: Options, isCancelled: () -> Bool = { false }) -> [Int] {
+        guard options.minimumCohesion > 0, options.splitDepth > 0 else { return communities }
+        var rowsByGroup = [Int: [Int]]()
+        for (row, community) in communities.enumerated() where community >= 0 {
+            rowsByGroup[community, default: []].append(row)
+        }
+        var result = communities
+        var nextLabel = (communities.max() ?? -1) + 1
+
+        func split(_ rows: [Int], depth: Int) {
+            if isCancelled() { return }
+            let count = rows.count
+            var subset = [Float](repeating: 0, count: count * dimension)
+            vectors.withUnsafeBufferPointer { v in
+                subset.withUnsafeMutableBufferPointer { s in
+                    for (index, row) in rows.enumerated() {
+                        (s.baseAddress! + index * dimension).update(from: v.baseAddress! + row * dimension, count: dimension)
+                    }
+                }
+            }
+            let k = min(options.neighbors, count - 1)
+            let neighbors = nearestNeighbors(vectors: subset, count: count, dimension: dimension, k: k,
+                                             isCancelled: isCancelled)
+            let graph = sharedNeighborGraph(neighbors: neighbors, count: count, k: k)
+            let resolution = options.resolution * pow(options.splitResolutionStep, Double(depth))
+            let parts = louvain(graph: graph, resolution: resolution, isCancelled: isCancelled)
+
+            var members = [Int: [Int]]()
+            for (index, part) in parts.enumerated() { members[part, default: []].append(rows[index]) }
+            for part in members.keys.sorted() {
+                let piece = members[part]!
+                if piece.count < options.minimumNestSize {
+                    for row in piece { result[row] = loose }
+                } else if cohesion(of: piece, vectors: vectors, dimension: dimension) >= options.minimumCohesion {
+                    for row in piece { result[row] = nextLabel }
+                    nextLabel += 1
+                } else if depth < options.splitDepth, piece.count < count, piece.count >= 2 * options.minimumNestSize {
+                    split(piece, depth: depth + 1)
+                } else if depth < options.splitDepth, members.count == 1, piece.count >= 2 * options.minimumNestSize {
+                    // Did not split at this fineness: try once more, finer.
+                    split(piece, depth: depth + 1)
+                } else {
+                    for row in piece { result[row] = loose }
+                }
+            }
+        }
+
+        for community in rowsByGroup.keys.sorted() {
+            let rows = rowsByGroup[community]!
+            guard rows.count >= 2 * options.minimumNestSize,
+                  cohesion(of: rows, vectors: vectors, dimension: dimension) < options.minimumCohesion else { continue }
+            split(rows, depth: 1)
+        }
+        return result
+    }
+
     static func dissolveIncoherent(_ communities: [Int], vectors: [Float], dimension: Int,
                                    minimumCohesion: Float) -> [Int] {
         guard minimumCohesion > 0 else { return communities }
