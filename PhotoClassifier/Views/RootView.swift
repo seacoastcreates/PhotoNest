@@ -5,19 +5,88 @@ import Photos
 struct RootView: View {
     @EnvironmentObject private var engine: NestEngine
 
+    @State private var showingSplash = true
+
     var body: some View {
-        Group {
-            switch engine.authorization {
-            case .authorized, .limited:
-                HomeView()
-            case .notDetermined:
-                WelcomeView()
-            default:
-                AccessNeededView()
+        ZStack {
+            Group {
+                switch engine.authorization {
+                case .authorized, .limited:
+                    HomeView()
+                case .notDetermined:
+                    WelcomeView()
+                default:
+                    AccessNeededView()
+                }
+            }
+            if showingSplash {
+                SplashView {
+                    withAnimation(.easeInOut(duration: 0.35)) { showingSplash = false }
+                }
+                .transition(.opacity)
+                .zIndex(1)
             }
         }
         .preferredColorScheme(.dark)
         .tint(AppTheme.primaryAccent)
+    }
+}
+
+/// The logo, shown briefly each time the app opens.
+struct SplashView: View {
+    @State private var isAnimating = false
+    var onFinished: () -> Void
+
+    var body: some View {
+        ZStack {
+            AppTheme.backgroundGradient.ignoresSafeArea()
+            VStack(spacing: 24) {
+                Image("Logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 220, height: 220)
+                    .scaleEffect(isAnimating ? 1.0 : 0.92)
+                    .shadow(color: AppTheme.primaryAccent.opacity(0.45), radius: 22, y: 12)
+                    .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    Text("PhotoNester")
+                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                    Text("Nests for every moment")
+                        .font(AppTheme.body)
+                        .foregroundStyle(AppTheme.secondaryText)
+                }
+            }
+            .opacity(isAnimating ? 1 : 0)
+            .padding(40)
+        }
+        .foregroundStyle(.white)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.7)) { isAnimating = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { onFinished() }
+        }
+    }
+}
+
+/// The logo and name, as the header of a start page.
+struct LogoHeader: View {
+    var tagline: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image("Logo")
+                .resizable()
+                .scaledToFit()
+                .frame(height: 140)
+                .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
+                .accessibilityHidden(true)
+            Text("PhotoNester")
+                .font(AppTheme.largeTitle)
+            Text(tagline)
+                .font(AppTheme.body)
+                .foregroundStyle(AppTheme.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -28,20 +97,7 @@ struct WelcomeView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                Image("Logo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 120)
-                    .accessibilityHidden(true)
-
-                VStack(spacing: 10) {
-                    Text("PhotoNester")
-                        .font(AppTheme.largeTitle)
-                    Text("Your photos, gathered into nests that name themselves.")
-                        .font(AppTheme.body)
-                        .foregroundStyle(AppTheme.secondaryText)
-                        .multilineTextAlignment(.center)
-                }
+                LogoHeader(tagline: "Your photos, gathered into nests that name themselves.")
 
                 VStack(alignment: .leading, spacing: 18) {
                     promise("sparkles", "Finds the groups on its own",

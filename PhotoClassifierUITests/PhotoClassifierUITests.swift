@@ -60,6 +60,9 @@ final class PhotoClassifierUITests: XCTestCase {
     func testCaptureStoreScreenshots() throws {
         let app = XCUIApplication()
         app.launch()
+        usleep(900_000)
+        attach("splash")
+        sleep(3)
 
         let choose = app.buttons["Choose Photos to Nest"]
         if choose.waitForExistence(timeout: 5) {
@@ -71,6 +74,7 @@ final class PhotoClassifierUITests: XCTestCase {
         }
         let build = app.buttons["Build My Nests"]
         if build.waitForExistence(timeout: 5) {
+            sleep(1)
             attach("build-all")
             app.buttons["Date Range"].tap()
             XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5), "choosing a date range shows the dates")

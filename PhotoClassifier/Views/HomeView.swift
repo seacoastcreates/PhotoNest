@@ -15,6 +15,11 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if engine.snapshot.nests.isEmpty {
+                        LogoHeader(tagline: "Organize memories into smart nests with a single tap.")
+                            .glassCardStyle()
+                    }
+
                     StatusCard()
 
                     if engine.authorization == .limited {
@@ -62,12 +67,21 @@ struct HomeView: View {
             }
             .nestBackground()
             .foregroundStyle(.white)
-            .navigationTitle("Nests")
+            .navigationTitle(engine.snapshot.nests.isEmpty ? "" : "Nests")
             .toolbarBackground(.hidden, for: .navigationBar)
             .navigationDestination(for: Nest.ID.self) { id in
                 NestDetailView(nestID: id)
             }
             .toolbar {
+                if !engine.snapshot.nests.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Image("Logo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 32)
+                            .accessibilityHidden(true)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Check for New Photos", systemImage: "arrow.clockwise") { engine.start() }
